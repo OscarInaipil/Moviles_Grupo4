@@ -1,6 +1,6 @@
 package com.example.dymcyber
 
-import com.example.dymcyber.model.ResultadoEvaluacion
+import com.example.dymcyber.model.ResultadoConsolidadoCandidata
 import com.example.dymcyber.repository.EvaluacionRepository
 import com.example.dymcyber.viewmodel.ResultadosViewModel
 import io.mockk.coEvery
@@ -40,17 +40,13 @@ class ResultadosViewModelTest {
     @Test
     fun cargarResultadosActualizaLaListaDelServidor() = runTest {
         val lista = listOf(
-            ResultadoEvaluacion(
+            ResultadoConsolidadoCandidata(
                 candidataId = 1,
                 nombre = "Candidata 1",
-                evaluadoraId = "EVA-1",
-                notaLiderazgo = 4,
-                notaTrayectoria = 4,
-                notaImpacto = 4,
-                notaInnovacion = 4,
-                puntajePromedio = 4.0,
-                observaciones = "Observacion 1",
-                fechaEvaluacion = 1000L
+                promedioFinal = 4.0,
+                evaluacionesRealizadas = 1,
+                totalEvaluadoras = 2,
+                faltanEvaluadoras = 1
             )
         )
         coEvery { repository.obtenerResultadosConsolidados() } returns lista
@@ -78,31 +74,31 @@ class ResultadosViewModelTest {
     }
 
     @Test
-    fun calcularPromedioGeneralCalculaPromedioCorrecto() {
+    fun calcularPromedioGeneralIgnoraCandidatasSinEvaluaciones() {
         val lista = listOf(
-            ResultadoEvaluacion(
+            ResultadoConsolidadoCandidata(
                 candidataId = 1,
                 nombre = "Candidata 1",
-                evaluadoraId = "EVA-1",
-                notaLiderazgo = 4,
-                notaTrayectoria = 4,
-                notaImpacto = 4,
-                notaInnovacion = 4,
-                puntajePromedio = 4.0,
-                observaciones = "Observacion 1",
-                fechaEvaluacion = 1000L
+                promedioFinal = 4.0,
+                evaluacionesRealizadas = 2,
+                totalEvaluadoras = 2,
+                faltanEvaluadoras = 0
             ),
-            ResultadoEvaluacion(
+            ResultadoConsolidadoCandidata(
                 candidataId = 2,
                 nombre = "Candidata 2",
-                evaluadoraId = "EVA-2",
-                notaLiderazgo = 5,
-                notaTrayectoria = 5,
-                notaImpacto = 5,
-                notaInnovacion = 5,
-                puntajePromedio = 5.0,
-                observaciones = "Observacion 2",
-                fechaEvaluacion = 2000L
+                promedioFinal = 5.0,
+                evaluacionesRealizadas = 1,
+                totalEvaluadoras = 2,
+                faltanEvaluadoras = 1
+            ),
+            ResultadoConsolidadoCandidata(
+                candidataId = 3,
+                nombre = "Candidata 3",
+                promedioFinal = 0.0,
+                evaluacionesRealizadas = 0,
+                totalEvaluadoras = 2,
+                faltanEvaluadoras = 2
             )
         )
 

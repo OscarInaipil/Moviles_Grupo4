@@ -1,7 +1,8 @@
 package com.example.dymcyber
 
-import com.example.dymcyber.model.Candidata
+import com.example.dymcyber.model.DetalleEvaluacionEvaluadora
 import com.example.dymcyber.model.Evaluacion
+import com.example.dymcyber.model.ResultadoConsolidadoCandidata
 import com.example.dymcyber.repository.EvaluacionRepository
 import com.example.dymcyber.repository.WimApiService
 import io.mockk.coEvery
@@ -21,13 +22,6 @@ class EvaluacionRepositoryTest {
 
     private lateinit var apiService: WimApiService
     private lateinit var repository: EvaluacionRepository
-
-    private val candidata = Candidata(
-        id = 1,
-        nombre = "Camila Rojas",
-        aniosExperiencia = 5,
-        perfilUrl = "https://linkedin.com/in/camila-rojas"
-    )
 
     private val evaluacion = Evaluacion(
         id = 10,
@@ -96,21 +90,44 @@ class EvaluacionRepositoryTest {
     }
 
     @Test
-    fun obtenerResultadosConsolidadosCombinaEvaluacionesYCandidatas() = runTest {
-        coEvery { apiService.obtenerEvaluaciones() } returns Response.success(listOf(evaluacion))
-        coEvery { apiService.obtenerCandidatas() } returns Response.success(listOf(candidata))
+    fun obtenerResultadosConsolidadosRetornaListaDesdeBackend() = runTest {
+        val detalle = DetalleEvaluacionEvaluadora(
+            id = 1,
+            evaluadoraId = "EVA-01",
+            nombreEvaluadora = "Camila Rojas",
+            notaLiderazgo = 4,
+            notaTrayectoria = 5,
+            notaImpacto = 4,
+            notaInnovacion = 5,
+            puntajePromedio = 4.5,
+            observaciones = "Destacada",
+            fechaEvaluacion = 1000L
+        )
+        val consolidado = ResultadoConsolidadoCandidata(
+            candidataId = 1,
+            nombre = "Camila Rojas",
+            promedioFinal = 4.5,
+            evaluacionesRealizadas = 1,
+            totalEvaluadoras = 2,
+            faltanEvaluadoras = 1,
+            evaluaciones = listOf(detalle)
+        )
+        coEvery { apiService.obtenerResultadosConsolidados() } returns Response.success(listOf(consolidado))
 
         val lista = repository.obtenerResultadosConsolidados()
 
         assertEquals(1, lista.size)
         assertEquals("Camila Rojas", lista[0].nombre)
-        assertEquals(4.5, lista[0].puntajePromedio, 0.01)
+        assertEquals(1L, lista[0].faltanEvaluadoras)
+        assertEquals(4.5, lista[0].promedioFinal, 0.01)
     }
 
     @Test(expected = IllegalStateException::class)
     fun obtenerResultadosConsolidadosLanzaExcepcionSiFallaElBackend() = runTest {
-        coEvery { apiService.obtenerEvaluaciones() } returns Response.error<List<Evaluacion>>(500, "".toResponseBody())
-        coEvery { apiService.obtenerCandidatas() } returns Response.success(listOf(candidata))
+        coEvery { apiService.obtenerResultadosConsolidados() } returns Response.error<List<ResultadoConsolidadoCandidata>>(
+            500,
+            "".toResponseBody()
+        )
 
         repository.obtenerResultadosConsolidados()
     }

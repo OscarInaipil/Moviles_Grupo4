@@ -63,6 +63,7 @@ fun MatrizEvaluacionScreen(
     candidataId: Long,
     alVolver: () -> Unit,
     codigoEvaluadora: String = "",
+    nombreEvaluadora: String = "",
     alEvaluacionGuardada: () -> Unit = {},
     viewModel: EvaluacionViewModel = viewModel(),
     modifier: Modifier = Modifier
@@ -70,7 +71,7 @@ fun MatrizEvaluacionScreen(
     val estado by viewModel.estado.collectAsState()
 
     LaunchedEffect(candidataId) {
-        viewModel.cargarCandidata(candidataId, codigoEvaluadora)
+        viewModel.cargarCandidata(candidataId, codigoEvaluadora, nombreEvaluadora)
     }
 
     Scaffold(
@@ -162,17 +163,23 @@ fun MatrizEvaluacionScreen(
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = "Evaluación Registrada (Modo Solo Lectura)",
+                                    text = "Evaluación Registrada (Solo Lectura)",
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onTertiaryContainer
                                 )
                             }
-                            val detalleFecha = estado.evaluacionExistente?.let {
-                                "Evaluada el ${formatearFechaMatriz(it.fechaEvaluacion)} por ${it.evaluadoraId}."
-                            } ?: "Esta postulante ya cuenta con una evaluación registrada."
+                            val detalleFecha = estado.evaluacionExistente?.let { eval ->
+                                val nombreEval = eval.nombreEvaluadora?.takeIf { it.isNotBlank() }
+                                val evaluadoraTexto = if (nombreEval != null && nombreEval != eval.evaluadoraId) {
+                                    "$nombreEval (${eval.evaluadoraId})"
+                                } else {
+                                    eval.evaluadoraId
+                                }
+                                "Evaluada el ${formatearFechaMatriz(eval.fechaEvaluacion)} por $evaluadoraTexto."
+                            } ?: "Ya registraste una evaluación para esta postulante."
                             Text(
-                                text = "$detalleFecha Para resguardar la inmutabilidad y evitar duplicidad, los puntajes no pueden ser modificados.",
+                                text = "$detalleFecha Los puntajes no pueden ser modificados.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onTertiaryContainer
                             )
@@ -270,33 +277,41 @@ fun MatrizEvaluacionScreen(
                     fontWeight = FontWeight.Bold
                 )
 
-                OutlinedTextField(
-                    value = estado.evaluadoraId,
-                    onValueChange = viewModel::onEvaluadoraIdChange,
-                    label = { Text("Identificador de la evaluadora") },
-                    placeholder = { Text("Ej: EVA-01") },
-                    leadingIcon = {
-                        Icon(Icons.Default.Badge, contentDescription = null)
-                    },
-                    trailingIcon = {
-                        if (estado.evaluadoraIdError != null) {
-                            Icon(
-                                imageVector = Icons.Default.Error,
-                                contentDescription = "Error",
-                                tint = MaterialTheme.colorScheme.error
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Badge,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column {
+                            Text(
+                                text = "Evaluadora autenticada",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            val nombreTexto = estado.nombreEvaluadora.ifBlank { estado.evaluadoraId }
+                            val detalleEvaluadora = if (estado.evaluadoraId.isNotBlank() && nombreTexto != estado.evaluadoraId) {
+                                "$nombreTexto (${estado.evaluadoraId})"
+                            } else {
+                                nombreTexto
+                            }
+                            Text(
+                                text = detalleEvaluadora,
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.SemiBold
                             )
                         }
-                    },
-                    isError = estado.evaluadoraIdError != null,
-                    supportingText = {
-                        estado.evaluadoraIdError?.let { mensaje ->
-                            Text(text = mensaje, color = MaterialTheme.colorScheme.error)
-                        }
-                    },
-                    enabled = !estado.yaEvaluada,
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                    }
+                }
 
                 OutlinedTextField(
                     value = estado.observaciones,
@@ -385,7 +400,7 @@ fun MatrizEvaluacionScreen(
             },
             text = {
                 Text(
-                    text = "La evaluación de ${estado.candidata?.nombre} ha sido guardada con un promedio de ${String.format(Locale.US, "%.1f", estado.puntajePromedio)}. La postulación pasó al estado Evaluada."
+                    text = "Tu evaluación para ${estado.candidata?.nombre} ha sido guardada con un promedio individual de ${String.format(Locale.US, "%.1f", estado.puntajePromedio)}."
                 )
             },
             confirmButton = {

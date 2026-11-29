@@ -76,6 +76,7 @@ import java.util.Locale
 @Composable
 fun DetalleCandidataScreen(
     candidataId: Long,
+    esAdmin: Boolean = false,
     viewModel: CandidataViewModel,
     alVolver: () -> Unit,
     alEvaluar: (Long) -> Unit,
@@ -134,6 +135,7 @@ fun DetalleCandidataScreen(
             ContenidoDetalle(
                 candidata = candidata,
                 evaluacion = evaluacion,
+                esAdmin = esAdmin,
                 alAdjuntarCv = { nombre, uri -> viewModel.adjuntarCv(nombre, uri) },
                 alEvaluar = alEvaluar,
                 alEliminar = { viewModel.eliminarCandidata(alTerminar = alVolver) },
@@ -147,6 +149,7 @@ fun DetalleCandidataScreen(
 fun ContenidoDetalle(
     candidata: Candidata,
     evaluacion: Evaluacion?,
+    esAdmin: Boolean,
     alAdjuntarCv: (String, String) -> Unit,
     alEvaluar: (Long) -> Unit,
     alEliminar: () -> Unit,
@@ -204,7 +207,7 @@ fun ContenidoDetalle(
                 )
                 DatoCandidata(
                     icono = Icons.Default.Link,
-                    titulo = "Perfil profesional simulado",
+                    titulo = "Perfil profesional",
                     valor = candidata.perfilUrl
                 )
                 DatoCandidata(
@@ -238,24 +241,26 @@ fun ContenidoDetalle(
             Text(text = "Abrir perfil en el navegador")
         }
 
-        OutlinedButton(
-            onClick = {
-                selectorCv.launch(
-                    arrayOf(
-                        "application/pdf",
-                        "application/msword",
-                        "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        if (esAdmin) {
+            OutlinedButton(
+                onClick = {
+                    selectorCv.launch(
+                        arrayOf(
+                            "application/pdf",
+                            "application/msword",
+                            "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                        )
                     )
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(
+                    imageVector = Icons.Default.AttachFile,
+                    contentDescription = null
                 )
-            },
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Icon(
-                imageVector = Icons.Default.AttachFile,
-                contentDescription = null
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(text = if (candidata.cvNombre == null) "Adjuntar CV ficticio" else "Cambiar CV adjunto")
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(text = if (candidata.cvNombre == null) "Adjuntar CV" else "Cambiar CV adjunto")
+            }
         }
 
         if (candidata.cvUri != null) {
@@ -272,44 +277,46 @@ fun ContenidoDetalle(
             }
         }
 
-        if (evaluacion != null) {
-            TarjetaTrazabilidadEvaluacion(evaluacion = evaluacion)
+        if (!esAdmin) {
+            if (evaluacion != null) {
+                TarjetaTrazabilidadEvaluacion(evaluacion = evaluacion)
+            } else {
+                ResumenAntesDeCalificar(tieneCv = candidata.cvUri != null)
+            }
+
+            Spacer(modifier = Modifier.height(4.dp))
+
+            Button(
+                onClick = { alEvaluar(candidata.id) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Star,
+                    contentDescription = null
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = if (candidata.estado == "Evaluada") "Ver Matriz de Evaluación" else "Evaluar con Matriz WIM 100",
+                    style = MaterialTheme.typography.titleMedium
+                )
+            }
         } else {
-            ResumenAntesDeCalificar(tieneCv = candidata.cvUri != null)
-        }
-
-        Spacer(modifier = Modifier.height(4.dp))
-
-        Button(
-            onClick = { alEvaluar(candidata.id) },
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(52.dp)
-        ) {
-            Icon(
-                imageVector = Icons.Default.Star,
-                contentDescription = null
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = if (candidata.estado == "Evaluada") "Ver Matriz de Evaluación" else "Evaluar con Matriz WIM 100",
-                style = MaterialTheme.typography.titleMedium
-            )
-        }
-
-        OutlinedButton(
-            onClick = { mostrarConfirmacion = true },
-            colors = ButtonDefaults.outlinedButtonColors(
-                contentColor = MaterialTheme.colorScheme.error
-            ),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Icon(
-                imageVector = Icons.Default.Delete,
-                contentDescription = null
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(text = "Eliminar candidata")
+            OutlinedButton(
+                onClick = { mostrarConfirmacion = true },
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = MaterialTheme.colorScheme.error
+                ),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Delete,
+                    contentDescription = null
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(text = "Eliminar candidata")
+            }
         }
     }
 
@@ -373,10 +380,16 @@ fun TarjetaTrazabilidadEvaluacion(evaluacion: Evaluacion) {
                     )
                 }
             }
+            val nombreEval = evaluacion.nombreEvaluadora?.takeIf { it.isNotBlank() }
+            val textoEvaluadora = if (nombreEval != null && nombreEval != evaluacion.evaluadoraId) {
+                "$nombreEval (${evaluacion.evaluadoraId})"
+            } else {
+                evaluacion.evaluadoraId
+            }
             DatoCandidata(
                 icono = Icons.Default.Badge,
                 titulo = "Evaluada por",
-                valor = evaluacion.evaluadoraId
+                valor = textoEvaluadora
             )
             DatoCandidata(
                 icono = Icons.Default.DateRange,

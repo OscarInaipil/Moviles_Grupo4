@@ -19,7 +19,7 @@ data class MatrizEvaluacionState(
     val notaInnovacion: Int = 3,
     val puntajePromedio: Double = 3.0,
     val evaluadoraId: String = "",
-    val evaluadoraIdError: String? = null,
+    val nombreEvaluadora: String = "",
     val observaciones: String = "",
     val observacionesError: String? = null,
     val yaEvaluada: Boolean = false,
@@ -38,7 +38,11 @@ class EvaluacionViewModel(
     private val _estado = MutableStateFlow(MatrizEvaluacionState())
     val estado: StateFlow<MatrizEvaluacionState> = _estado.asStateFlow()
 
-    fun cargarCandidata(candidataId: Long, codigoEvaluadoraDefecto: String = "") {
+    fun cargarCandidata(
+        candidataId: Long,
+        codigoEvaluadoraSesion: String = "",
+        nombreEvaluadoraSesion: String = ""
+    ) {
         viewModelScope.launch {
             _estado.value = _estado.value.copy(cargando = true, errorServidor = null)
             try {
@@ -54,6 +58,8 @@ class EvaluacionViewModel(
                         notaInnovacion = evaluacionPrevia.notaInnovacion,
                         puntajePromedio = evaluacionPrevia.puntajePromedio,
                         evaluadoraId = evaluacionPrevia.evaluadoraId,
+                        nombreEvaluadora = evaluacionPrevia.nombreEvaluadora?.takeIf { it.isNotBlank() }
+                            ?: nombreEvaluadoraSesion.ifBlank { evaluacionPrevia.evaluadoraId },
                         observaciones = evaluacionPrevia.observaciones,
                         yaEvaluada = true,
                         evaluacionExistente = evaluacionPrevia,
@@ -62,7 +68,8 @@ class EvaluacionViewModel(
                 } else {
                     _estado.value = MatrizEvaluacionState(
                         candidata = candidata,
-                        evaluadoraId = codigoEvaluadoraDefecto,
+                        evaluadoraId = codigoEvaluadoraSesion,
+                        nombreEvaluadora = nombreEvaluadoraSesion,
                         cargando = false
                     )
                 }
@@ -95,14 +102,6 @@ class EvaluacionViewModel(
         _estado.value = nuevoEstado.copy(puntajePromedio = calcularPromedio(nuevoEstado))
     }
 
-    fun onEvaluadoraIdChange(id: String) {
-        _estado.value = _estado.value.copy(
-            evaluadoraId = id,
-            evaluadoraIdError = null,
-            errorServidor = null
-        )
-    }
-
     fun onObservacionesChange(texto: String) {
         _estado.value = _estado.value.copy(
             observaciones = texto,
@@ -125,14 +124,7 @@ class EvaluacionViewModel(
             return false
         }
 
-        var errorEvaluadora: String? = null
         var errorObs: String? = null
-
-        if (actual.evaluadoraId.trim().isEmpty()) {
-            errorEvaluadora = "El identificador de la evaluadora es obligatorio"
-        } else if (actual.evaluadoraId.trim().length < 3) {
-            errorEvaluadora = "Debe tener al menos 3 caracteres (ej: EVA-01)"
-        }
 
         if (actual.observaciones.trim().isEmpty()) {
             errorObs = "La justificación de la evaluación es obligatoria"
@@ -140,11 +132,8 @@ class EvaluacionViewModel(
             errorObs = "La justificación debe tener al menos 10 caracteres"
         }
 
-        val esValido = errorEvaluadora == null && errorObs == null
-
-        if (!esValido) {
+        if (errorObs != null) {
             _estado.value = actual.copy(
-                evaluadoraIdError = errorEvaluadora,
                 observacionesError = errorObs,
                 guardadoExitoso = false
             )

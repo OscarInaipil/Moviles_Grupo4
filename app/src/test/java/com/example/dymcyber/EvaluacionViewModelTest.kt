@@ -63,17 +63,18 @@ class EvaluacionViewModelTest {
     }
 
     @Test
-    fun cargarCandidataSinEvaluacionPreviaUsaCodigoEvaluadoraPorDefecto() = runTest {
+    fun cargarCandidataSinEvaluacionPreviaUsaSesionAutenticada() = runTest {
         coEvery { candidataRepository.obtenerPorId(2L) } returns candidata
         coEvery { evaluacionRepository.obtenerPorCandidataId(2L) } returns null
 
-        viewModel.cargarCandidata(2L, "EVA-01")
+        viewModel.cargarCandidata(2L, "EVA-01", "Camila Rojas")
 
         val estado = viewModel.estado.value
         assertFalse(estado.cargando)
         assertFalse(estado.yaEvaluada)
         assertEquals(candidata, estado.candidata)
         assertEquals("EVA-01", estado.evaluadoraId)
+        assertEquals("Camila Rojas", estado.nombreEvaluadora)
     }
 
     @Test
@@ -81,7 +82,7 @@ class EvaluacionViewModelTest {
         coEvery { candidataRepository.obtenerPorId(2L) } returns candidata
         coEvery { evaluacionRepository.obtenerPorCandidataId(2L) } returns evaluacionExistente
 
-        viewModel.cargarCandidata(2L, "EVA-01")
+        viewModel.cargarCandidata(2L, "EVA-02", "Daniela Soto")
 
         val estado = viewModel.estado.value
         assertFalse(estado.cargando)
@@ -111,18 +112,16 @@ class EvaluacionViewModelTest {
     }
 
     @Test
-    fun validarYGuardarRetornaFalseSiCamposEstanVacios() {
+    fun validarYGuardarRetornaFalseSiObservacionesEstanVacias() {
         coEvery { candidataRepository.obtenerPorId(2L) } returns candidata
         coEvery { evaluacionRepository.obtenerPorCandidataId(2L) } returns null
-        viewModel.cargarCandidata(2L)
+        viewModel.cargarCandidata(2L, "EVA-01", "Camila Rojas")
 
-        viewModel.onEvaluadoraIdChange("")
         viewModel.onObservacionesChange("")
 
         val resultado = viewModel.validarYGuardarEvaluacion()
 
         assertFalse(resultado)
-        assertNotNull(viewModel.estado.value.evaluadoraIdError)
         assertNotNull(viewModel.estado.value.observacionesError)
     }
 
@@ -131,9 +130,8 @@ class EvaluacionViewModelTest {
         coEvery { candidataRepository.obtenerPorId(2L) } returns candidata
         coEvery { evaluacionRepository.obtenerPorCandidataId(2L) } returns null
         coEvery { evaluacionRepository.guardarEvaluacion(any()) } returns evaluacionExistente
-        viewModel.cargarCandidata(2L)
+        viewModel.cargarCandidata(2L, "EVA-02", "Daniela Soto")
 
-        viewModel.onEvaluadoraIdChange("EVA-09")
         viewModel.onObservacionesChange("Excelente perfil con amplia experiencia")
 
         var callbackEjecutado = false
@@ -143,7 +141,7 @@ class EvaluacionViewModelTest {
         assertTrue(viewModel.estado.value.guardadoExitoso)
         assertTrue(viewModel.estado.value.yaEvaluada)
         assertTrue(callbackEjecutado)
-        coVerify { evaluacionRepository.guardarEvaluacion(any()) }
+        coVerify { evaluacionRepository.guardarEvaluacion(match { it.evaluadoraId == "EVA-02" }) }
     }
 
     @Test
@@ -151,9 +149,8 @@ class EvaluacionViewModelTest {
         coEvery { candidataRepository.obtenerPorId(2L) } returns candidata
         coEvery { evaluacionRepository.obtenerPorCandidataId(2L) } returns null
         coEvery { evaluacionRepository.guardarEvaluacion(any()) } returns null
-        viewModel.cargarCandidata(2L)
+        viewModel.cargarCandidata(2L, "EVA-01", "Camila Rojas")
 
-        viewModel.onEvaluadoraIdChange("EVA-09")
         viewModel.onObservacionesChange("Excelente perfil con amplia experiencia")
 
         viewModel.validarYGuardarEvaluacion()

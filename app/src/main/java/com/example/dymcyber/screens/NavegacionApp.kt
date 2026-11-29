@@ -39,6 +39,7 @@ fun NavegacionApp() {
     val candidataViewModel: CandidataViewModel = viewModel()
     val loginViewModel: LoginViewModel = viewModel()
     val loginState by loginViewModel.estado.collectAsState()
+    val esAdmin = loginState.usuario?.rol.equals("ADMIN", ignoreCase = true)
 
     NavHost(
         navController = navController,
@@ -73,18 +74,19 @@ fun NavegacionApp() {
         composable(Rutas.LISTADO) {
             ListadoCandidatasScreen(
                 viewModel = candidataViewModel,
+                esAdmin = esAdmin,
                 alSeleccionarCandidata = { id ->
                     if (navController.currentDestination?.route == Rutas.LISTADO) {
                         navController.navigate(Rutas.detalle(id))
                     }
                 },
                 alAgregarCandidata = {
-                    if (navController.currentDestination?.route == Rutas.LISTADO) {
+                    if (esAdmin && navController.currentDestination?.route == Rutas.LISTADO) {
                         navController.navigate(Rutas.REGISTRO)
                     }
                 },
                 alVerResultados = {
-                    if (navController.currentDestination?.route == Rutas.LISTADO) {
+                    if (esAdmin && navController.currentDestination?.route == Rutas.LISTADO) {
                         navController.navigate(Rutas.RESULTADOS)
                     }
                 },
@@ -118,10 +120,11 @@ fun NavegacionApp() {
             val candidataId = entrada.arguments?.getLong("candidataId") ?: 0L
             DetalleCandidataScreen(
                 candidataId = candidataId,
+                esAdmin = esAdmin,
                 viewModel = candidataViewModel,
                 alVolver = { navController.navigateUp() },
                 alEvaluar = { id ->
-                    if (navController.currentDestination?.route?.startsWith("detalle") == true) {
+                    if (!esAdmin && navController.currentDestination?.route?.startsWith("detalle") == true) {
                         navController.navigate(Rutas.evaluacion(id))
                     }
                 }
@@ -136,6 +139,7 @@ fun NavegacionApp() {
             MatrizEvaluacionScreen(
                 candidataId = candidataId,
                 codigoEvaluadora = loginState.usuario?.codigoEvaluadora.orEmpty(),
+                nombreEvaluadora = loginState.usuario?.nombre.orEmpty(),
                 alEvaluacionGuardada = { candidataViewModel.cargarCandidatas() },
                 alVolver = { navController.navigateUp() }
             )

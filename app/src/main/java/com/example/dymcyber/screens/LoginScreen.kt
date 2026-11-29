@@ -187,16 +187,20 @@ fun LoginScreen(
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Text(
-                        text = "Usuario de prueba",
+                        text = "Cuentas de prueba",
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "Correo: evaluadora1@wim100.cl",
+                        text = "Evaluadora 1: evaluadora1@wim100.cl / wim2026",
                         style = MaterialTheme.typography.bodySmall
                     )
                     Text(
-                        text = "Contraseña: wim2026",
+                        text = "Evaluadora 2: evaluadora2@wim100.cl / wim2026",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Text(
+                        text = "Administrador: admin@wim100.cl / admin2026",
                         style = MaterialTheme.typography.bodySmall
                     )
                 }

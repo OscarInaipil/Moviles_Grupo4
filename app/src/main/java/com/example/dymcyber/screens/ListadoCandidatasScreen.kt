@@ -15,7 +15,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -24,6 +26,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Assessment
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CenterAlignedTopAppBar
@@ -37,9 +40,14 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -55,6 +63,7 @@ import com.example.dymcyber.viewmodel.IndicadoresViewModel
 @Composable
 fun ListadoCandidatasScreen(
     viewModel: CandidataViewModel,
+    esAdmin: Boolean = false,
     indicadoresViewModel: IndicadoresViewModel = viewModel(),
     alSeleccionarCandidata: (Long) -> Unit,
     alAgregarCandidata: () -> Unit,
@@ -75,6 +84,31 @@ fun ListadoCandidatasScreen(
         else -> "lista"
     }
 
+    var mostrarDialogoCerrarSesion by remember { mutableStateOf(false) }
+
+    if (mostrarDialogoCerrarSesion) {
+        AlertDialog(
+            onDismissRequest = { mostrarDialogoCerrarSesion = false },
+            title = { Text("Cerrar sesión") },
+            text = { Text("¿Seguro que quieres cerrar sesión?") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        mostrarDialogoCerrarSesion = false
+                        alCerrarSesion()
+                    }
+                ) {
+                    Text("Cerrar sesión")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { mostrarDialogoCerrarSesion = false }) {
+                    Text("Cancelar")
+                }
+            }
+        )
+    }
+
     Scaffold(
         topBar = {
             CenterAlignedTopAppBar(
@@ -85,13 +119,15 @@ fun ListadoCandidatasScreen(
                     )
                 },
                 actions = {
-                    IconButton(onClick = alVerResultados) {
-                        Icon(
-                            imageVector = Icons.Default.Assessment,
-                            contentDescription = "Ver resultados consolidados"
-                        )
+                    if (esAdmin) {
+                        IconButton(onClick = alVerResultados) {
+                            Icon(
+                                imageVector = Icons.Default.Assessment,
+                                contentDescription = "Ver resultados consolidados"
+                            )
+                        }
                     }
-                    IconButton(onClick = alCerrarSesion) {
+                    IconButton(onClick = { mostrarDialogoCerrarSesion = true }) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ExitToApp,
                             contentDescription = "Cerrar sesión"
@@ -106,45 +142,77 @@ fun ListadoCandidatasScreen(
             )
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = alAgregarCandidata,
-                icon = { Icon(Icons.Default.Add, contentDescription = null) },
-                text = { Text("Nueva candidata") }
-            )
+            if (esAdmin) {
+                ExtendedFloatingActionButton(
+                    onClick = alAgregarCandidata,
+                    icon = { Icon(Icons.Default.Add, contentDescription = null) },
+                    text = { Text("Nueva candidata") }
+                )
+            }
         },
         modifier = modifier
     ) { innerPadding ->
-        Column(
+        Crossfade(
+            targetState = estadoPantalla,
+            animationSpec = tween(400),
+            label = "estadoListado",
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-        ) {
-            TarjetaIndicadores(
-                indicadores = indicadores,
-                cargando = cargandoIndicadores,
-                error = errorIndicadores,
-                alReintentar = { indicadoresViewModel.cargarIndicadores() },
-                modifier = Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 4.dp)
-            )
-
-            Crossfade(
-                targetState = estadoPantalla,
-                animationSpec = tween(400),
-                label = "estadoListado",
-                modifier = Modifier.fillMaxSize()
-            ) { estado ->
-                when (estado) {
-                    "cargando" -> IndicadorCarga()
-                    "error" -> MensajeErrorServidor(
+        ) { estado ->
+            when (estado) {
+                "cargando" -> Column(modifier = Modifier.fillMaxSize()) {
+                    TarjetaIndicadores(
+                        indicadores = indicadores,
+                        cargando = cargandoIndicadores,
+                        error = errorIndicadores,
+                        alReintentar = { indicadoresViewModel.cargarIndicadores() },
+                        modifier = Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 4.dp)
+                    )
+                    IndicadorCarga()
+                }
+                "error" -> Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    TarjetaIndicadores(
+                        indicadores = indicadores,
+                        cargando = cargandoIndicadores,
+                        error = errorIndicadores,
+                        alReintentar = { indicadoresViewModel.cargarIndicadores() },
+                        modifier = Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 4.dp)
+                    )
+                    MensajeErrorServidor(
                         mensaje = errorLista ?: "No se pudo conectar con el servidor",
                         alReintentar = { viewModel.cargarCandidatas() }
                     )
-                    "vacio" -> MensajeSinCandidatas(alCargarPrueba = { viewModel.cargarCandidatasPrueba() })
-                    else -> ListaCandidatas(
-                        candidatas = candidatas.orEmpty(),
-                        alSeleccionarCandidata = alSeleccionarCandidata
+                }
+                "vacio" -> Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    TarjetaIndicadores(
+                        indicadores = indicadores,
+                        cargando = cargandoIndicadores,
+                        error = errorIndicadores,
+                        alReintentar = { indicadoresViewModel.cargarIndicadores() },
+                        modifier = Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 4.dp)
+                    )
+                    MensajeSinCandidatas(
+                        esAdmin = esAdmin,
+                        alCargarPrueba = { viewModel.cargarCandidatasPrueba() }
                     )
                 }
+                else -> ListaCandidatas(
+                    candidatas = candidatas.orEmpty(),
+                    indicadores = indicadores,
+                    cargandoIndicadores = cargandoIndicadores,
+                    errorIndicadores = errorIndicadores,
+                    alReintentarIndicadores = { indicadoresViewModel.cargarIndicadores() },
+                    alSeleccionarCandidata = alSeleccionarCandidata
+                )
             }
         }
     }
@@ -289,6 +357,10 @@ fun IndicadorItemVista(
 @Composable
 fun ListaCandidatas(
     candidatas: List<Candidata>,
+    indicadores: MindicadorRespuesta?,
+    cargandoIndicadores: Boolean,
+    errorIndicadores: String?,
+    alReintentarIndicadores: () -> Unit,
     alSeleccionarCandidata: (Long) -> Unit
 ) {
     val pendientes = candidatas.count { it.estado == "Pendiente" }
@@ -298,7 +370,15 @@ fun ListaCandidatas(
         contentPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item {
+        item(key = "indicadores") {
+            TarjetaIndicadores(
+                indicadores = indicadores,
+                cargando = cargandoIndicadores,
+                error = errorIndicadores,
+                alReintentar = alReintentarIndicadores
+            )
+        }
+        item(key = "resumen") {
             Text(
                 text = "Registradas: ${candidatas.size} · Pendientes de evaluación: $pendientes",
                 style = MaterialTheme.typography.bodyMedium,
@@ -398,7 +478,10 @@ fun IndicadorCarga() {
 }
 
 @Composable
-fun MensajeSinCandidatas(alCargarPrueba: () -> Unit) {
+fun MensajeSinCandidatas(
+    esAdmin: Boolean,
+    alCargarPrueba: () -> Unit
+) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -420,14 +503,20 @@ fun MensajeSinCandidatas(alCargarPrueba: () -> Unit) {
         )
         Spacer(modifier = Modifier.height(4.dp))
         Text(
-            text = "Presiona \"Nueva candidata\" para registrar la primera postulación.",
+            text = if (esAdmin) {
+                "Presiona \"Nueva candidata\" para registrar la primera postulación."
+            } else {
+                "Cuando el administrador registre postulaciones aparecerán aquí."
+            },
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
         )
-        Spacer(modifier = Modifier.height(20.dp))
-        OutlinedButton(onClick = alCargarPrueba) {
-            Text("Cargar candidatas de prueba")
+        if (esAdmin) {
+            Spacer(modifier = Modifier.height(20.dp))
+            OutlinedButton(onClick = alCargarPrueba) {
+                Text("Cargar candidatas de prueba")
+            }
         }
     }
 }

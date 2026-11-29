@@ -104,6 +104,7 @@ class LoginViewModelTest {
     @Test
     fun cerrarSesionLimpiaElEstado() = runTest {
         coEvery { repository.iniciarSesion(any(), any()) } returns usuarioPrueba
+        coEvery { repository.cerrarSesion() } returns Unit
         viewModel.onCorreoChange("evaluadora1@wim100.cl")
         viewModel.onContrasenaChange("wim2026")
         viewModel.iniciarSesion()

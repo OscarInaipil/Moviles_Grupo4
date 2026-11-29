@@ -2,7 +2,7 @@ package com.example.dymcyber.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.dymcyber.model.ResultadoEvaluacion
+import com.example.dymcyber.model.ResultadoConsolidadoCandidata
 import com.example.dymcyber.repository.EvaluacionRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -13,8 +13,8 @@ class ResultadosViewModel(
     private val repository: EvaluacionRepository = EvaluacionRepository()
 ) : ViewModel() {
 
-    private val _resultados = MutableStateFlow<List<ResultadoEvaluacion>?>(null)
-    val resultados: StateFlow<List<ResultadoEvaluacion>?> = _resultados.asStateFlow()
+    private val _resultados = MutableStateFlow<List<ResultadoConsolidadoCandidata>?>(null)
+    val resultados: StateFlow<List<ResultadoConsolidadoCandidata>?> = _resultados.asStateFlow()
 
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
@@ -33,11 +33,12 @@ class ResultadosViewModel(
         }
     }
 
-    fun calcularPromedioGeneral(lista: List<ResultadoEvaluacion>): Double {
-        if (lista.isEmpty()) {
+    fun calcularPromedioGeneral(lista: List<ResultadoConsolidadoCandidata>): Double {
+        val evaluadas = lista.filter { it.evaluacionesRealizadas > 0 }
+        if (evaluadas.isEmpty()) {
             return 0.0
         }
-        val promedio = lista.sumOf { it.puntajePromedio } / lista.size
+        val promedio = evaluadas.sumOf { it.promedioFinal } / evaluadas.size
         return Math.round(promedio * 10.0) / 10.0
     }
 }

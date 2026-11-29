@@ -92,7 +92,7 @@ fun RegistroCandidataScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
-                    text = "Ingresa los antecedentes de la postulante. Toda la información ingresada debe ser simulada o ficticia.",
+                    text = "Ingresa los antecedentes de la postulante.",
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(14.dp)
                 )
@@ -101,7 +101,7 @@ fun RegistroCandidataScreen(
             OutlinedTextField(
                 value = formulario.nombre,
                 onValueChange = viewModel::onNombreChange,
-                label = { Text("Nombre ficticio de la candidata") },
+                label = { Text("Nombre de la candidata") },
                 leadingIcon = {
                     Icon(Icons.Default.Person, contentDescription = null)
                 },
@@ -154,8 +154,8 @@ fun RegistroCandidataScreen(
             OutlinedTextField(
                 value = formulario.perfilUrl,
                 onValueChange = viewModel::onPerfilUrlChange,
-                label = { Text("Enlace a perfil profesional simulado") },
-                placeholder = { Text("https://linkedin.com/in/perfil-simulado") },
+                label = { Text("Enlace a perfil profesional") },
+                placeholder = { Text("https://linkedin.com/in/nombre-apellido") },
                 leadingIcon = {
                     Icon(Icons.Default.Link, contentDescription = null)
                 },
@@ -222,7 +222,7 @@ fun RegistroCandidataScreen(
                 Text(text = "¡Registro Exitoso!")
             },
             text = {
-                Text(text = "La postulación ha sido guardada en el servidor con estado 'Pendiente'.")
+                Text(text = "La postulación ha sido guardada con exito.")
             },
             confirmButton = {
                 TextButton(

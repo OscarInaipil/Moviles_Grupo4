@@ -3,6 +3,7 @@ package com.example.dymcyber.repository
 import com.example.dymcyber.model.Candidata
 import com.example.dymcyber.model.Evaluacion
 import com.example.dymcyber.model.LoginRequest
+import com.example.dymcyber.model.ResultadoConsolidadoCandidata
 import com.example.dymcyber.model.Usuario
 import retrofit2.Response
 import retrofit2.http.Body
@@ -29,8 +30,8 @@ interface WimApiService {
     @DELETE("candidatas/{id}")
     suspend fun eliminarCandidata(@Path("id") id: Long): Response<Unit>
 
-    @GET("evaluaciones")
-    suspend fun obtenerEvaluaciones(): Response<List<Evaluacion>>
+    @GET("evaluaciones/consolidadas")
+    suspend fun obtenerResultadosConsolidados(): Response<List<ResultadoConsolidadoCandidata>>
 
     @GET("evaluaciones/candidata/{candidataId}")
     suspend fun obtenerEvaluacionPorCandidata(@Path("candidataId") candidataId: Long): Response<Evaluacion>
@@ -40,4 +41,7 @@ interface WimApiService {
 
     @POST("auth/login")
     suspend fun iniciarSesion(@Body datos: LoginRequest): Response<Usuario>
+
+    @POST("auth/logout")
+    suspend fun cerrarSesion(): Response<Unit>
 }

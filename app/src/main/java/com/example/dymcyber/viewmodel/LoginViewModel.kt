@@ -94,5 +94,8 @@ class LoginViewModel(
 
     fun cerrarSesion() {
         _estado.value = LoginState()
+        viewModelScope.launch {
+            repository.cerrarSesion()
+        }
     }
 }

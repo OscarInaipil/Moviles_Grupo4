@@ -4,6 +4,7 @@ data class Evaluacion(
     val id: Long = 0,
     val candidataId: Long,
     val evaluadoraId: String,
+    val nombreEvaluadora: String? = null,
     val notaLiderazgo: Int,
     val notaTrayectoria: Int,
     val notaImpacto: Int,
