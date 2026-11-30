@@ -10,7 +10,7 @@
 ## 1. Nombre y descripción del proyecto
 **DYM Cyber · WIM 100** es una aplicación móvil Android que digitaliza, ordena y centraliza el proceso de postulación y evaluación de candidatas para el reconocimiento **WIM 100** (Woman and Mining).
 
-Permite a las evaluadoras iniciar sesión, registrar y consultar postulantes, revisar sus antecedentes (CV y enlaces a perfiles profesionales simulados), aplicar una matriz homogénea de evaluación con criterios objetivos, justificar las calificaciones con trazabilidad y prevenir evaluaciones duplicadas. Toda la información se persiste directamente en PostgreSQL mediante un microservicio propio en Spring Boot consumido vía Retrofit. Además, la pantalla principal muestra indicadores económicos ligados a la minería obtenidos desde una API externa.
+Permite iniciar sesión con token persistente en dos perfiles diferenciados: el **Administrador** gestiona candidatas (registro, adjunto de CV y eliminación) y revisa resultados consolidados en tarjetas deslizables, mientras cada **Evaluadora** consulta antecedentes, aplica la matriz de evaluación de forma privada (sin ver notas de otras evaluadoras), justifica su calificación con trazabilidad y evita evaluaciones duplicadas. Toda la información se persiste en PostgreSQL mediante un microservicio propio en Spring Boot consumido vía Retrofit. Además, la pantalla principal muestra indicadores económicos ligados a la minería obtenidos desde una API externa.
 
 > [!NOTE]
 > Todo el sistema opera exclusivamente con **datos ficticios, sintéticos y anonimizados**, cumpliendo con los estándares de privacidad y alcances del caso académico.
@@ -24,16 +24,14 @@ Permite a las evaluadoras iniciar sesión, registrar y consultar postulantes, re
 ---
 
 ## 3. Funcionalidades
-* **Inicio de sesión de evaluadoras** validado contra el microservicio, con contraseñas encriptadas y botón para cerrar sesión.
-* **Registro de candidatas** con validación de formulario (nombre, años de experiencia y enlace al perfil profesional).
-* **Listado de candidatas** con su estado (Pendiente o Evaluada) y carga de candidatas de prueba.
-* **Detalle de candidata** con sus antecedentes, apertura del perfil en el navegador y adjunto de un CV ficticio desde el selector de archivos.
-* **Eliminación de candidatas** desde el detalle, con diálogo de confirmación.
-* **Matriz de evaluación WIM 100** con cuatro criterios (liderazgo, trayectoria, impacto e innovación) de 1 a 5, cálculo automático del promedio, identificación de la evaluadora y justificación obligatoria.
-* **Prevención de evaluaciones duplicadas**: una candidata evaluada no puede volver a evaluarse.
-* **Resultados consolidados** con el ranking de candidatas evaluadas y el promedio general.
-* **Sincronización con el microservicio**: crear, consultar, actualizar y eliminar candidatas, y enviar cada evaluación al backend en el momento en que se guarda.
-* **Indicadores mineros en vivo** (libra de cobre, dólar y UF) desde la API externa mindicador.cl, con opción de reintentar si no hay conexión.
+* **Inicio de sesión con roles y confirmación de salida** validado contra el microservicio mediante token `Bearer`, diferenciando `ADMIN` y `EVALUADORA`.
+* **Gestión de candidatas (solo Administrador):** registro con validación de formulario (nombre, años de experiencia y enlace al perfil profesional), carga de candidatas de prueba, adjunto/cambio de CV ficticio desde el selector de archivos y eliminación con diálogo de confirmación.
+* **Listado y detalle de candidatas:** el estado (`Pendiente` o `Evaluada`) y el detalle de evaluación se muestran según la sesión activa, sin filtrar calificaciones de otras evaluadoras.
+* **Matriz de evaluación WIM 100 (solo Evaluadoras):** cuatro criterios (liderazgo, trayectoria, impacto e innovación) de 1 a 5, cálculo automático del promedio, identidad tomada automáticamente de la sesión activa y justificación obligatoria.
+* **Prevención de evaluaciones duplicadas:** una evaluadora no puede calificar dos veces a la misma candidata y visualiza su propia evaluación en modo solo lectura.
+* **Resultados consolidados (solo Administrador):** tarjetas deslizables por candidata (`HorizontalPager`) con promedio final (promedio de los promedios individuales), indicador de evaluadoras faltantes y desglose por evaluadora.
+* **Sincronización con el microservicio:** comunicación autenticada con token para gestión de candidatas, evaluaciones y resultados consolidados.
+* **Indicadores mineros en vivo** (libra de cobre, dólar y UF) desde la API externa mindicador.cl, integrados en el scroll principal con opción de reintento.
 
 ---
 
@@ -43,17 +41,20 @@ Permite a las evaluadoras iniciar sesión, registrar y consultar postulantes, re
 URL base desde el emulador: `http://10.0.2.2:8080/api/`  
 URL base desde el computador: `http://localhost:8080/api/`
 
-| Método | Endpoint | Descripción |
+Las rutas de `/api/candidatas` y `/api/evaluaciones` envían la cabecera `Authorization: Bearer <token>` mediante interceptor OkHttp.
+
+| Método | Endpoint | Rol / Descripción |
 | :---: | :--- | :--- |
-| GET | `/api/candidatas` | Lista todas las candidatas |
-| GET | `/api/candidatas/{id}` | Obtiene una candidata por su id |
-| POST | `/api/candidatas` | Registra una candidata nueva |
-| PUT | `/api/candidatas/{id}` | Actualiza los datos de una candidata (por ejemplo, el CV adjunto) |
-| DELETE | `/api/candidatas/{id}` | Elimina una candidata junto con su evaluación |
-| GET | `/api/evaluaciones` | Lista las evaluaciones ordenadas por puntaje |
-| GET | `/api/evaluaciones/candidata/{candidataId}` | Obtiene la evaluación de una candidata |
-| POST | `/api/evaluaciones` | Registra la evaluación de una candidata |
-| POST | `/api/auth/login` | Valida el correo y la contraseña de una evaluadora |
+| POST | `/api/auth/login` | Valida correo y contraseña y entrega el rol y token de sesión |
+| POST | `/api/auth/logout` | Invalida el token de sesión en el backend |
+| GET | `/api/candidatas` | Autenticado: lista las candidatas con estado para el usuario en sesión |
+| GET | `/api/candidatas/{id}` | Autenticado: obtiene una candidata por su id |
+| POST | `/api/candidatas` | Solo `ADMIN`: registra una candidata nueva |
+| PUT | `/api/candidatas/{id}` | Solo `ADMIN`: actualiza los datos o CV de una candidata |
+| DELETE | `/api/candidatas/{id}` | Solo `ADMIN`: elimina una candidata junto con sus evaluaciones |
+| GET | `/api/evaluaciones/consolidadas` | Solo `ADMIN`: ranking consolidado con promedios por evaluadora y faltantes |
+| GET | `/api/evaluaciones/candidata/{candidataId}` | Solo `EVALUADORA`: obtiene únicamente su propia evaluación para la candidata |
+| POST | `/api/evaluaciones` | Solo `EVALUADORA`: registra la evaluación de la evaluadora autenticada |
 
 ### API externa (mindicador.cl)
 | Método | Endpoint | Descripción |
@@ -127,10 +128,11 @@ También se puede abrir la carpeta `Moviles_Backend_Grupo4` directamente en **In
 > El emulador se conecta al backend del computador a través de `10.0.2.2`. Para probar en un teléfono físico se debe cambiar `BASE_URL` en `RetrofitClient.kt` por la IP local del computador.
 
 ### Usuarios de prueba
-| Correo | Contraseña | Código de evaluadora |
-| :--- | :--- | :--- |
-| `evaluadora1@wim100.cl` | `wim2026` | EVA-01 |
-| `evaluadora2@wim100.cl` | `wim2026` | EVA-02 |
+| Correo | Contraseña | Código | Rol |
+| :--- | :--- | :--- | :--- |
+| `evaluadora1@wim100.cl` | `wim2026` | `EVA-01` | `EVALUADORA` |
+| `evaluadora2@wim100.cl` | `wim2026` | `EVA-02` | `EVALUADORA` |
+| `admin@wim100.cl` | `admin2026` | `ADMIN` | `ADMIN` |
 
 Las contraseñas se guardan encriptadas con SHA-256 en la tabla `usuarios`.
 
@@ -143,14 +145,14 @@ También se pueden ejecutar desde Android Studio con clic derecho sobre `app/src
 | Clase de prueba | Qué valida |
 | :--- | :--- |
 | `CandidataRepositoryTest` | Consulta, registro, actualización y eliminación de candidatas vía Retrofit |
-| `CandidataViewModelTest` | Carga de listado, validaciones del registro, adjunto de CV y eliminación |
+| `CandidataViewModelTest` | Carga de listado y detalle, validaciones del registro, adjunto de CV, eliminación y manejo de errores |
 | `IndicadoresRepositoryTest` | Respuestas correctas, errores y falta de conexión de la API externa |
 | `IndicadoresViewModelTest` | Carga de indicadores, mensajes de error y reintento |
-| `EvaluacionRepositoryTest` | Envío, consulta por candidata y consolidación de resultados |
-| `EvaluacionViewModelTest` | Carga de la candidata, recálculo del promedio y validaciones de la matriz |
-| `ResultadosViewModelTest` | Carga desde el servidor y cálculo del promedio general de los resultados |
-| `LoginViewModelTest` | Validaciones del login, ingreso correcto, credenciales incorrectas, falta de conexión y cierre de sesión |
-| `UsuarioRepositoryTest` | Respuesta del backend al iniciar sesión |
+| `EvaluacionRepositoryTest` | Envío, consulta privada por candidata y consolidado para administrador |
+| `EvaluacionViewModelTest` | Carga de candidata, identidad automática de sesión, recálculo del promedio y validaciones de la matriz |
+| `ResultadosViewModelTest` | Carga del consolidado desde el servidor, orden y promedio general |
+| `LoginViewModelTest` | Validaciones del login, ingreso por rol, token de sesión, credenciales incorrectas y cierre de sesión |
+| `UsuarioRepositoryTest` | Respuesta del backend al iniciar y cerrar sesión |
 
 ---
 

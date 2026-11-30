@@ -58,7 +58,7 @@ class CandidataViewModel(
         }
     }
 
-    fun cargarCandidata(id: Long) {
+    fun cargarCandidata(id: Long, cargarEvaluacion: Boolean = true) {
         viewModelScope.launch {
             _candidataSeleccionada.value = null
             _evaluacionCandidata.value = null
@@ -67,7 +67,9 @@ class CandidataViewModel(
                 val encontrada = repository.obtenerPorId(id)
                 if (encontrada != null) {
                     _candidataSeleccionada.value = encontrada
-                    _evaluacionCandidata.value = repository.obtenerEvaluacion(id)
+                    if (cargarEvaluacion) {
+                        _evaluacionCandidata.value = repository.obtenerEvaluacion(id)
+                    }
                 } else {
                     _errorDetalle.value = "No se encontró la candidata en el servidor"
                 }
@@ -163,9 +165,10 @@ class CandidataViewModel(
             errorExperiencia = "Ingrese un número válido mayor o igual a 0"
         }
 
-        if (estadoActual.perfilUrl.trim().isEmpty()) {
+        val urlLimpia = estadoActual.perfilUrl.trim()
+        if (urlLimpia.isEmpty()) {
             errorUrl = "El enlace a perfil profesional es obligatorio"
-        } else if (!estadoActual.perfilUrl.startsWith("http://") && !estadoActual.perfilUrl.startsWith("https://")) {
+        } else if (!urlLimpia.startsWith("http://") && !urlLimpia.startsWith("https://")) {
             errorUrl = "La URL debe iniciar con http:// o https://"
         }
 

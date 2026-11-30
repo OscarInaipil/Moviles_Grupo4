@@ -82,8 +82,8 @@ fun DetalleCandidataScreen(
     alEvaluar: (Long) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    LaunchedEffect(candidataId) {
-        viewModel.cargarCandidata(candidataId)
+    LaunchedEffect(candidataId, esAdmin) {
+        viewModel.cargarCandidata(candidataId, cargarEvaluacion = !esAdmin)
     }
 
     val candidata = viewModel.candidataSeleccionada.collectAsState().value
@@ -119,7 +119,7 @@ fun DetalleCandidataScreen(
         if (errorDetalle != null) {
             MensajeErrorServidor(
                 mensaje = errorDetalle,
-                alReintentar = { viewModel.cargarCandidata(candidataId) },
+                alReintentar = { viewModel.cargarCandidata(candidataId, cargarEvaluacion = !esAdmin) },
                 modifier = Modifier.padding(innerPadding)
             )
         } else if (candidata == null || candidata.id != candidataId) {
@@ -423,17 +423,17 @@ fun ResumenAntesDeCalificar(tieneCv: Boolean) {
     val colorFondo = if (tieneCv) {
         MaterialTheme.colorScheme.primaryContainer
     } else {
-        MaterialTheme.colorScheme.errorContainer
+        MaterialTheme.colorScheme.secondaryContainer
     }
     val colorTexto = if (tieneCv) {
         MaterialTheme.colorScheme.onPrimaryContainer
     } else {
-        MaterialTheme.colorScheme.onErrorContainer
+        MaterialTheme.colorScheme.onSecondaryContainer
     }
     val mensaje = if (tieneCv) {
         "Antecedentes completos: la postulante está lista para pasar a calificación."
     } else {
-        "Falta adjuntar el CV para completar los antecedentes antes de calificar."
+        "CV aún no adjuntado por administración. Puedes continuar evaluando según los antecedentes disponibles."
     }
 
     Card(

@@ -222,7 +222,7 @@ fun RegistroCandidataScreen(
                 Text(text = "¡Registro Exitoso!")
             },
             text = {
-                Text(text = "La postulación ha sido guardada con exito.")
+                Text(text = "La postulación ha sido guardada con éxito.")
             },
             confirmButton = {
                 TextButton(

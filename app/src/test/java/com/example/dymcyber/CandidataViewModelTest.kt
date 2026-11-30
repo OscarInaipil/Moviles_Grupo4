@@ -1,6 +1,7 @@
 package com.example.dymcyber
 
 import com.example.dymcyber.model.Candidata
+import com.example.dymcyber.model.Evaluacion
 import com.example.dymcyber.repository.CandidataRepository
 import com.example.dymcyber.viewmodel.CandidataViewModel
 import io.mockk.coEvery
@@ -134,5 +135,187 @@ class CandidataViewModelTest {
         assertTrue(callbackEjecutado)
         assertNull(viewModel.candidataSeleccionada.value)
         coVerify { repository.eliminar(1L) }
+    }
+
+    @Test
+    fun cargarCandidataParaAdminNoConsultaEvaluacion() = runTest {
+        coEvery { repository.obtenerPorId(1L) } returns candidata
+
+        viewModel.cargarCandidata(1L, cargarEvaluacion = false)
+
+        assertEquals(candidata, viewModel.candidataSeleccionada.value)
+        assertNull(viewModel.evaluacionCandidata.value)
+        coVerify(exactly = 0) { repository.obtenerEvaluacion(any()) }
+    }
+
+    @Test
+    fun cargarCandidataCuandoNoExisteGuardaMensajeDeError() = runTest {
+        coEvery { repository.obtenerPorId(99L) } returns null
+
+        viewModel.cargarCandidata(99L)
+
+        assertNull(viewModel.candidataSeleccionada.value)
+        assertEquals("No se encontró la candidata en el servidor", viewModel.errorDetalle.value)
+    }
+
+    @Test
+    fun cargarCandidataGuardaErrorCuandoFallaLaConexion() = runTest {
+        coEvery { repository.obtenerPorId(1L) } throws IOException("sin conexion")
+
+        viewModel.cargarCandidata(1L)
+
+        assertEquals("No se pudo conectar con el servidor", viewModel.errorDetalle.value)
+    }
+
+    @Test
+    fun cargarCandidataCargaEvaluacionCuandoEstaDisponible() = runTest {
+        val eval = Evaluacion(
+            id = 5L,
+            candidataId = 1L,
+            evaluadoraId = "EVA-01",
+            notaLiderazgo = 5,
+            notaTrayectoria = 4,
+            notaImpacto = 5,
+            notaInnovacion = 4,
+            puntajePromedio = 4.5,
+            observaciones = "Excelente perfil técnico."
+        )
+        coEvery { repository.obtenerPorId(1L) } returns candidata
+        coEvery { repository.obtenerEvaluacion(1L) } returns eval
+
+        viewModel.cargarCandidata(1L)
+
+        assertEquals(eval, viewModel.evaluacionCandidata.value)
+        assertNull(viewModel.errorDetalle.value)
+    }
+
+    @Test
+    fun validarYRegistrarAceptaUrlConEspaciosExtremosYRecorta() = runTest {
+        coEvery { repository.insertar(any()) } returns candidata
+        coEvery { repository.obtenerTodas() } returns listOf(candidata)
+        viewModel.onNombreChange("Elena Torres")
+        viewModel.onAniosExperienciaChange("8")
+        viewModel.onPerfilUrlChange("  https://linkedin.com/in/elena-torres-wim  ")
+
+        val resultado = viewModel.validarYRegistrar()
+
+        assertTrue(resultado)
+        assertTrue(viewModel.formulario.value.guardadoExitoso)
+        coVerify { repository.insertar(match { it.perfilUrl == "https://linkedin.com/in/elena-torres-wim" }) }
+    }
+
+    @Test
+    fun validarYRegistrarConNombreCortoYExperienciaNegativaMuestraErrores() {
+        viewModel.onNombreChange("El")
+        viewModel.onAniosExperienciaChange("-1")
+        viewModel.onPerfilUrlChange("https://linkedin.com/in/elena")
+
+        val resultado = viewModel.validarYRegistrar()
+
+        assertFalse(resultado)
+        assertNotNull(viewModel.formulario.value.nombreError)
+        assertNotNull(viewModel.formulario.value.aniosExperienciaError)
+    }
+
+    @Test
+    fun validarYRegistrarCuandoServidorRechazaMuestraError() = runTest {
+        coEvery { repository.insertar(any()) } returns null
+        viewModel.onNombreChange("Elena Torres")
+        viewModel.onAniosExperienciaChange("8")
+        viewModel.onPerfilUrlChange("https://linkedin.com/in/elena-torres-wim")
+
+        val resultado = viewModel.validarYRegistrar()
+
+        assertTrue(resultado)
+        assertFalse(viewModel.formulario.value.guardadoExitoso)
+        assertEquals("El servidor rechazó el registro", viewModel.formulario.value.errorServidor)
+    }
+
+    @Test
+    fun validarYRegistrarCuandoFallaRedMuestraErrorServidor() = runTest {
+        coEvery { repository.insertar(any()) } throws IOException("timeout")
+        viewModel.onNombreChange("Elena Torres")
+        viewModel.onAniosExperienciaChange("8")
+        viewModel.onPerfilUrlChange("https://linkedin.com/in/elena-torres-wim")
+
+        viewModel.validarYRegistrar()
+
+        assertFalse(viewModel.formulario.value.guardadoExitoso)
+        assertEquals("No se pudo conectar con el servidor", viewModel.formulario.value.errorServidor)
+    }
+
+    @Test
+    fun adjuntarCvCuandoFallaActualizacionGuardaErrorDetalle() = runTest {
+        coEvery { repository.obtenerPorId(1L) } returns candidata
+        coEvery { repository.obtenerEvaluacion(1L) } returns null
+        coEvery { repository.actualizar(any()) } throws IOException("error")
+
+        viewModel.cargarCandidata(1L)
+        viewModel.adjuntarCv("cv.pdf", "content://cv/1")
+
+        assertEquals("No se pudo actualizar el CV en el servidor", viewModel.errorDetalle.value)
+    }
+
+    @Test
+    fun eliminarCandidataCuandoRetornaFalseGuardaError() = runTest {
+        var callbackEjecutado = false
+        coEvery { repository.obtenerPorId(1L) } returns candidata
+        coEvery { repository.obtenerEvaluacion(1L) } returns null
+        coEvery { repository.eliminar(1L) } returns false
+
+        viewModel.cargarCandidata(1L)
+        viewModel.eliminarCandidata { callbackEjecutado = true }
+
+        assertFalse(callbackEjecutado)
+        assertEquals("No se pudo eliminar la candidata", viewModel.errorDetalle.value)
+    }
+
+    @Test
+    fun eliminarCandidataCuandoFallaConexionGuardaError() = runTest {
+        coEvery { repository.obtenerPorId(1L) } returns candidata
+        coEvery { repository.obtenerEvaluacion(1L) } returns null
+        coEvery { repository.eliminar(1L) } throws IOException("sin red")
+
+        viewModel.cargarCandidata(1L)
+        viewModel.eliminarCandidata {}
+
+        assertEquals("No se pudo conectar con el servidor", viewModel.errorDetalle.value)
+    }
+
+    @Test
+    fun cargarCandidatasPruebaPrecargaYRecargaLista() = runTest {
+        coEvery { repository.obtenerTodas() } returns listOf(candidata)
+
+        viewModel.cargarCandidatasPrueba()
+
+        coVerify { repository.precargarCandidatasPrueba() }
+        coVerify { repository.obtenerTodas() }
+        assertEquals(1, viewModel.candidatas.value?.size)
+    }
+
+    @Test
+    fun limpiarEstadoYReiniciarGuardadoRestablecenValoresIniciales() = runTest {
+        coEvery { repository.obtenerTodas() } returns listOf(candidata)
+        coEvery { repository.obtenerPorId(1L) } returns candidata
+        coEvery { repository.obtenerEvaluacion(1L) } returns null
+        coEvery { repository.insertar(any()) } returns candidata
+
+        viewModel.cargarCandidatas()
+        viewModel.cargarCandidata(1L)
+        viewModel.onNombreChange("Elena Torres")
+        viewModel.onAniosExperienciaChange("8")
+        viewModel.onPerfilUrlChange("https://linkedin.com/in/elena-torres-wim")
+        viewModel.validarYRegistrar()
+        viewModel.reiniciarEstadoGuardado()
+        assertFalse(viewModel.formulario.value.guardadoExitoso)
+
+        viewModel.limpiarEstado()
+
+        assertNull(viewModel.candidatas.value)
+        assertNull(viewModel.errorLista.value)
+        assertNull(viewModel.candidataSeleccionada.value)
+        assertNull(viewModel.evaluacionCandidata.value)
+        assertNull(viewModel.errorDetalle.value)
+        assertEquals("", viewModel.formulario.value.nombre)
     }
 }
