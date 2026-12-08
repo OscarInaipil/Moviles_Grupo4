@@ -184,7 +184,7 @@ Para volver a generar el APK firmado: **Build → Generate Signed App Bundle or 
 
 ---
 
-## 8. Planificación en Trello
-Las tareas de la evaluación se distribuyeron entre ambos integrantes en un tablero de Trello.
+## 8. Planificación en ClickUp
+Las tareas de la evaluación (29 tareas completadas: 15 por integrante entre ambas cuentas) se organizaron en el tablero [WIM 100 en ClickUp](https://app.clickup.com/90171598818/v/l/li/901717824375).
 
-![Tablero de Trello](docs/capturas/trello.png)
+![Tablero de planificación](docs/capturas/trello.png)
